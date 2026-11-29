@@ -1,0 +1,49 @@
+{
+  "name": "autodesk-aps-viewer-classic",
+  "version": "2.0.0",
+  "description": "Modern Autodesk Platform Services (APS) Viewer v7 (SVF2) application with 2-legged OSS, 3-legged Hubs, Tailwind CSS v4, and advanced CAD/BIM extensions.",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "build:css": "tailwindcss -i ./src/styles/input.css -o ./public/css/app.css --minify",
+    "watch:css": "tailwindcss -i ./src/styles/input.css -o ./public/css/app.css --watch",
+    "build": "npm run build:css",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "autodesk",
+    "aps",
+    "forge",
+    "viewer",
+    "svf2",
+    "bim",
+    "cad",
+    "tailwindcss"
+  ],
+  "author": "Jazzyunity (Edenskull)",
+  "license": "MIT",
+  "dependencies": {
+    "@aps_sdk/authentication": "latest",
+    "@aps_sdk/autodesk-sdkmanager": "latest",
+    "@aps_sdk/data-management": "latest",
+    "@aps_sdk/model-derivative": "latest",
+    "@aps_sdk/oss": "latest",
+    "chart.js": "latest",
+    "compression": "latest",
+    "cookie-session": "latest",
+    "dotenv": "latest",
+    "express": "^4.21.2",
+    "helmet": "latest",
+    "jose": "latest",
+    "multer": "latest"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "latest",
+    "tailwindcss": "latest"
+  }
+}

@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autodesk APS Viewer Classic</title>
+  <link rel="stylesheet" href="https://developer.api.autodesk.com/modelderivative/v2/viewers/7.*/style.min.css" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body class="h-screen w-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased flex flex-col">
+
+  <!-- Global hairline progress bar -->
+  <div id="globalProgress" class="fixed top-0 left-0 right-0 h-0.5 z-[70] opacity-0 pointer-events-none transition-opacity duration-300 bg-slate-200/40 dark:bg-slate-800/40">
+    <div id="globalProgressFill" class="h-full bg-gradient-to-r from-brand-500 via-brand-400 to-cyan-300 transition-all duration-300" style="width: 0%"></div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="h-14 shrink-0 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md px-3 sm:px-4 flex items-center justify-between gap-3 z-40">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button type="button" id="toggleSidebarBtn" title="Toggle File Explorer"
+        class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+      </button>
+
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center text-white shadow-md shadow-brand-500/20 shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm font-bold tracking-tight truncate">APS Viewer Classic</h1>
+            <span id="regionBadge" class="hidden md:inline-flex px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">
+              SVF2
+            </span>
+            <span id="qualityBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25"></span>
+            <button type="button" id="upgradeQualityBtn"
+              class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm transition-colors cursor-pointer">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              SVF2 Ready — Refresh
+            </button>
+          </div>
+          <p id="activeModelBadge" class="hidden text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[220px]"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button type="button" id="splitViewBtn" title="Toggle Split View"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/></svg>
+        <span class="hidden sm:inline">Split</span>
+      </button>
+
+      <button type="button" id="cameraSyncBtn" title="Sync Split View Cameras"
+        class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span class="hidden md:inline">Sync</span>
+      </button>
+
+      <button type="button" id="extensionsDrawerBtn" title="Extensions & Visual Settings"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z"/></svg>
+        <span class="hidden md:inline">Extensions</span>
+      </button>
+
+      <button type="button" id="shareBtn" title="Share Model"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        <span class="hidden md:inline">Share</span>
+      </button>
+
+      <button type="button" id="themeToggleBtn" title="Toggle Dark / Light Theme"
+        class="p-2 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+        <svg id="sunIcon" class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <svg id="moonIcon" class="hidden w-4 h-4 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+
+      <div id="authArea" class="flex items-center"></div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+    <!-- Left Model Explorer Sidebar -->
+    <aside id="sidebar" class="w-88 shrink-0 border-r border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md flex flex-col transition-all duration-300 z-30">
+      <!-- Segmented Source Tabs -->
+      <div class="p-3 border-b border-slate-200/70 dark:border-slate-800/70">
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-950/70">
+          <button type="button" data-source-tab="explorer"
+            class="py-1.5 px-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition-all cursor-pointer">
+            Cloud Tree
+          </button>
+          <button type="button" data-source-tab="oss"
+            class="py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all cursor-pointer">
+            OSS / Cache
+          </button>
+          <button type="button" data-source-tab="urn"
+            class="py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all cursor-pointer">
+            Direct URN
+          </button>
+        </div>
+      </div>
+
+      <!-- Dual-Mode Cloud File Explorer Panel (Google Drive <-> Autodesk Docs / Hubs) -->
+      <div data-source-panel="explorer" class="flex-1 flex flex-col min-h-0 p-3 gap-3">
+        <!-- 2-Mode Cloud Tree Switcher -->
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
+          <button type="button" data-cloud-mode="google"
+            class="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition-all cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 22 19 2 19"/><line x1="12" y1="2" x2="7" y2="19"/></svg>
+            Google Drive
+          </button>
+          <button type="button" data-cloud-mode="autodesk"
+            class="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-brand-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+            Autodesk Docs
+          </button>
+        </div>
+
+        <!-- Mode 1: Google Drive Tree -->
+        <div data-cloud-panel="google" class="flex-1 flex flex-col min-h-0 gap-2.5">
+          <div id="googleAccountBar" class="hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-100/80 dark:bg-slate-800/70 text-[11px]">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+              <span id="googleUserLabel" class="font-medium truncate">Google Drive</span>
+            </div>
+            <button type="button" id="googleLogoutBtn" class="text-slate-500 hover:text-rose-500 font-medium cursor-pointer shrink-0">
+              Disconnect
+            </button>
+          </div>
+
+          <div id="googleSearchWrap" class="hidden relative">
+            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="search" id="googleSearchInput" placeholder="Search in Google Drive..."
+              class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs outline-none focus:border-brand-500 transition-colors" />
+          </div>
+
+          <div id="googleAuthPrompt" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-5 text-center my-auto">
+            <div class="w-10 h-10 mx-auto rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mb-3">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 22 19 2 19"/><line x1="12" y1="2" x2="7" y2="19"/></svg>
+            </div>
+            <h3 class="text-xs font-bold text-slate-900 dark:text-white">Connect Google Drive</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 mb-4">
+              Browse My Drive &amp; Shared Drives. Selected CAD files convert to SVF2 once and cache locally.
+            </p>
+            <p id="googleConfigMissingHint" class="hidden text-[11px] text-amber-600 dark:text-amber-400 mb-3">
+              Set <code class="font-mono">GOOGLE_CLIENT_ID</code> &amp; <code class="font-mono">GOOGLE_CLIENT_SECRET</code> in <code class="font-mono">.env</code>.
+            </p>
+            <a id="googleLoginBtn" href="/api/google/login"
+              class="inline-flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors">
+              Sign in with Google
+            </a>
+          </div>
+
+          <div id="googleTreeContainer" class="hidden flex-1 overflow-y-auto custom-scrollbar pr-1"></div>
+        </div>
+
+        <!-- Mode 2: Autodesk Docs / ACC / BIM 360 Tree -->
+        <div data-cloud-panel="autodesk" class="hidden flex-1 flex flex-col min-h-0 gap-2.5">
+          <div id="hubsAuthPrompt" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-5 text-center my-auto">
+            <div class="w-10 h-10 mx-auto rounded-xl bg-brand-500/10 text-brand-500 flex items-center justify-center mb-3">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <h3 class="text-xs font-bold text-slate-900 dark:text-white">Connect Autodesk Account</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 mb-4">
+              Sign in with 3-legged OAuth to browse Autodesk Construction Cloud (ACC), BIM 360, and Fusion Docs.
+            </p>
+            <a href="/api/auth/login" class="inline-flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-xs font-semibold bg-brand-500 hover:bg-brand-600 text-white shadow-sm transition-colors">
+              Sign in with Autodesk
+            </a>
+          </div>
+          <div id="hubsTreeContainer" class="hidden flex-1 overflow-y-auto custom-scrollbar pr-1"></div>
+        </div>
+      </div>
+
+      <!-- OSS Bucket & Local SQLite Cache Panel -->
+      <div data-source-panel="oss" class="hidden flex-1 flex flex-col min-h-0 p-3 gap-3">
+        <!-- Upload Dropzone -->
+        <input type="file" id="fileInput" class="hidden" />
+        <div id="dropZone"
+          class="rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-brand-500 dark:hover:border-brand-400 bg-slate-50/70 dark:bg-slate-950/40 p-3.5 text-center cursor-pointer transition-colors group">
+          <div class="w-9 h-9 mx-auto rounded-lg bg-brand-500/10 text-brand-500 flex items-center justify-center mb-1.5 group-hover:scale-105 transition-transform">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">Drop CAD / BIM file or click</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Direct-to-S3 multipart • Transient OSS (24h) + Local DB</p>
+        </div>
+
+        <!-- Search & Refresh -->
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="search" id="modelSearchInput" placeholder="Filter local DB models..."
+              class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs outline-none focus:border-brand-500 transition-colors" />
+          </div>
+          <button type="button" id="refreshModelsBtn" title="Refresh OSS & Local DB"
+            class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          </button>
+        </div>
+
+        <!-- Models List -->
+        <div id="modelsList" class="flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-2 pr-0.5"></div>
+      </div>
+
+      <!-- Direct URN Panel -->
+      <div data-source-panel="urn" class="hidden flex-1 flex flex-col p-3 gap-3">
+        <form id="directUrnForm" class="flex flex-col gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3.5">
+          <div>
+            <label for="directUrnInput" class="block text-xs font-semibold mb-1">Model URN (Base64)</label>
+            <textarea id="directUrnInput" rows="3" required placeholder="dXJuOmFkc2sub2JqZWN0czpvcy5vYmplY3Q6..."
+              class="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono outline-none focus:border-brand-500"></textarea>
+          </div>
+          <div>
+            <label for="directNameInput" class="block text-xs font-semibold mb-1">Display Label</label>
+            <input type="text" id="directNameInput" placeholder="e.g. Office Building.rvt"
+              class="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs outline-none focus:border-brand-500" />
+          </div>
+          <div>
+            <label for="directSourceSelect" class="block text-xs font-semibold mb-1">Token Source</label>
+            <select id="directSourceSelect"
+              class="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs outline-none focus:border-brand-500">
+              <option value="public">App 2-Legged Token (OSS)</option>
+              <option value="user">User 3-Legged Token (Hubs/ACC)</option>
+            </select>
+          </div>
+          <button type="submit"
+            class="w-full py-2 px-3 rounded-lg text-xs font-semibold bg-brand-500 hover:bg-brand-600 text-white shadow-sm transition-colors cursor-pointer">
+            Load URN in Viewer
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- Viewer Stage -->
+    <main class="flex-1 relative flex min-w-0 min-h-0 bg-slate-100 dark:bg-slate-950">
+      <!-- Empty State -->
+      <div id="emptyState" class="absolute inset-0 z-20 flex items-center justify-center p-6 overflow-y-auto">
+        <div class="max-w-xl w-full text-center">
+          <div id="configWarningBanner" class="hidden mb-6 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-left text-xs text-amber-700 dark:text-amber-300">
+            <p class="font-bold">APS Credentials Not Configured</p>
+            <p class="mt-0.5">Copy <code class="font-mono bg-amber-500/15 px-1 rounded">.env.example</code> to <code class="font-mono bg-amber-500/15 px-1 rounded">.env</code> and set <code class="font-mono">APS_CLIENT_ID</code> &amp; <code class="font-mono">APS_CLIENT_SECRET</code>, then restart the server.</p>
+          </div>
+
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-brand-500/20 to-cyan-400/10 border border-brand-500/30 flex items-center justify-center text-brand-500 mb-5 shadow-lg shadow-brand-500/10">
+            <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          </div>
+
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            High-Performance 3D &amp; 2D CAD Workspace
+          </h2>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-2 max-w-md mx-auto">
+            Browse models from Google Drive or Autodesk Docs, upload multi-GB files directly to S3, and stream SVF2 models with split-screen comparison.
+          </p>
+
+          <div class="grid sm:grid-cols-3 gap-3 mt-7 text-left">
+            <button type="button" id="quickGoogleBtn"
+              class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 hover:border-emerald-500/50 p-4 transition-all cursor-pointer group">
+              <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 22 19 2 19"/><line x1="12" y1="2" x2="7" y2="19"/></svg>
+              </div>
+              <p class="text-xs font-bold text-slate-900 dark:text-white">Google Drive</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Browse Drive &amp; auto-cache SVF2</p>
+            </button>
+
+            <button type="button" id="quickAutodeskBtn"
+              class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 hover:border-brand-500/50 p-4 transition-all cursor-pointer group">
+              <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-500 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+              </div>
+              <p class="text-xs font-bold text-slate-900 dark:text-white">Autodesk Docs</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">ACC / BIM 360 / Fusion Hubs</p>
+            </button>
+
+            <button type="button" id="quickUploadTrigger"
+              class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 hover:border-brand-500/50 p-4 transition-all cursor-pointer group">
+              <div class="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <p class="text-xs font-bold text-slate-900 dark:text-white">Direct-to-S3 Upload</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Multi-GB upload &amp; local DB</p>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary Viewer Pane -->
+      <div id="viewerPane0" class="relative w-full h-full min-w-0">
+        <div class="absolute top-3 left-3 z-10 pointer-events-none flex items-center gap-2">
+          <span id="pane0Label" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/80 dark:border-slate-700/80 shadow-sm">
+            Primary View
+          </span>
+        </div>
+        <div id="viewer0" class="w-full h-full"></div>
+      </div>
+
+      <!-- Secondary Split Viewer Pane -->
+      <div id="viewerPane1" class="hidden relative w-full lg:w-1/2 h-full min-w-0 border-l border-slate-200 dark:border-slate-800">
+        <div class="absolute top-3 left-3 right-3 z-10 flex items-center justify-between pointer-events-none">
+          <span id="pane1Label" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/80 dark:border-slate-700/80 shadow-sm">
+            Secondary View (Split)
+          </span>
+          <button type="button" id="closePane1Btn" title="Close Split View"
+            class="pointer-events-auto p-1.5 rounded-lg bg-white/85 dark:bg-slate-900/85 hover:bg-rose-500 hover:text-white border border-slate-200 dark:border-slate-700 shadow-sm transition-colors cursor-pointer">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div id="viewer1" class="w-full h-full"></div>
+      </div>
+
+      <!-- Right Slide-over Extensions & Visual Settings Drawer -->
+      <aside id="extensionsDrawer"
+        class="fixed top-14 right-0 bottom-0 w-80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-l border-slate-200 dark:border-slate-800 shadow-2xl z-40 transform translate-x-full transition-transform duration-300 flex flex-col">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Extensions &amp; Display</h3>
+          <button type="button" id="closeExtensionsDrawer" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto custom-scrollbar p-4 flex flex-col gap-5">
+          <!-- Display Controls -->
+          <section class="flex flex-col gap-2.5">
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Viewport Environment</h4>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="envPresetSelect" class="block text-[11px] font-medium mb-1">Lighting</label>
+                <select id="envPresetSelect" class="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 py-1.5 text-xs">
+                  <option value="0">Simple Grey</option>
+                  <option value="1">Sharp Highlights</option>
+                  <option value="2">Dark Sky</option>
+                  <option value="4" selected>Photo Booth</option>
+                  <option value="6">Boardwalk</option>
+                  <option value="8">Rim Highlights</option>
+                </select>
+              </div>
+              <div>
+                <label for="projectionSelect" class="block text-[11px] font-medium mb-1">Camera</label>
+                <select id="projectionSelect" class="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 py-1.5 text-xs">
+                  <option value="perspective">Perspective</option>
+                  <option value="ortho">Orthographic</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs py-1">
+              <span>Ghost Hidden Objects</span>
+              <input type="checkbox" id="ghostingToggle" checked class="w-4 h-4 accent-brand-500 cursor-pointer" />
+            </div>
+            <div class="flex items-center justify-between text-xs py-1">
+              <span>Ground Shadows</span>
+              <input type="checkbox" id="groundShadowToggle" checked class="w-4 h-4 accent-brand-500 cursor-pointer" />
+            </div>
+
+            <button type="button" id="resetCameraBtn"
+              class="w-full py-1.5 px-3 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer">
+              Reset Home View &amp; Visibility
+            </button>
+          </section>
+
+          <!-- Extensions Toggle List -->
+          <section class="flex flex-col gap-2">
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Extensions</h4>
+            <div id="extensionsList" class="flex flex-col gap-2"></div>
+          </section>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- ZIP Root Filename Modal -->
+  <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-5">
+      <h3 class="text-sm font-bold">Compressed Assembly (.zip)</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+        Specify the root design file inside <span id="uploadFilenameLabel" class="font-semibold text-slate-700 dark:text-slate-200"></span> (e.g. <code class="font-mono">MainAssembly.iam</code>). Leave blank for single-root archives.
+      </p>
+      <input type="text" id="uploadRootFileInput" placeholder="Root filename inside archive (optional)"
+        class="mt-3 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs outline-none focus:border-brand-500" />
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" id="cancelUploadBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Cancel</button>
+        <button type="button" id="confirmUploadBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-brand-500 hover:bg-brand-600 text-white cursor-pointer">Upload &amp; Translate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Model Modal -->
+  <div id="shareModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-bold">Share Model</h3>
+        <button type="button" id="closeShareModal" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <div>
+          <label for="sharePasswordInput" class="block text-xs font-semibold mb-1">Optional Password (min 4 chars)</label>
+          <input type="password" id="sharePasswordInput" placeholder="Leave blank for open expiring link"
+            class="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs outline-none focus:border-brand-500" />
+        </div>
+        <div>
+          <label for="shareExpirySelect" class="block text-xs font-semibold mb-1">Expiration</label>
+          <select id="shareExpirySelect"
+            class="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs outline-none focus:border-brand-500">
+            <option value="1h">1 Hour</option>
+            <option value="24h">24 Hours</option>
+            <option value="3d" selected>3 Days</option>
+            <option value="7d">7 Days</option>
+            <option value="30d">30 Days</option>
+          </select>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" id="createShareBtn"
+            class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-brand-500 hover:bg-brand-600 text-white cursor-pointer">
+            Create Signed Share Link
+          </button>
+          <button type="button" id="copyStandaloneBtn"
+            class="py-2 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+            Standalone URL
+          </button>
+        </div>
+
+        <div id="shareResultBox" class="hidden pt-2 border-t border-slate-200 dark:border-slate-800">
+          <label class="block text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mb-1">Signed Share URL</label>
+          <div class="flex gap-1.5">
+            <input type="text" id="shareResultUrl" readonly
+              class="flex-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-[11px] font-mono" />
+            <button type="button" id="copyShareResultBtn"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900 cursor-pointer">
+              Copy
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screenshot Preview Modal -->
+  <div id="screenshotModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-3xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-5 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">Viewport Capture</h3>
+        <button type="button" id="closeScreenshotModal" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950 flex items-center justify-center max-h-[65vh]">
+        <img id="screenshotPreviewImg" alt="Viewport Screenshot" class="max-h-[65vh] w-auto object-contain" />
+      </div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button type="button" id="copyScreenshotBtn" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Copy Image</button>
+        <button type="button" id="printScreenshotBtn" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Print / Save PDF</button>
+        <button type="button" id="downloadScreenshotBtn" class="px-4 py-2 rounded-lg text-xs font-semibold bg-brand-500 hover:bg-brand-600 text-white cursor-pointer">Download PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/chart.js"></script>
+  <script src="https://developer.api.autodesk.com/modelderivative/v2/viewers/7.*/viewer3D.min.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
