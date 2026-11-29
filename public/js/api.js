@@ -293,4 +293,40 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, password }),
     }),
+
+  // Local SQLite 3D Part Issues & Comments
+  listIssues: (urn, { dbId, status } = {}) => {
+    const qs = new URLSearchParams({ urn });
+    if (dbId !== undefined && dbId !== null && dbId !== '') qs.set('dbId', String(dbId));
+    if (status && status !== 'all') qs.set('status', status);
+    return requestJson(`/api/issues?${qs.toString()}`);
+  },
+  getIssue: (id) => requestJson(`/api/issues/${encodeURIComponent(id)}`),
+  createIssue: (payload) =>
+    requestJson('/api/issues', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  updateIssue: (id, payload) =>
+    requestJson(`/api/issues/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteIssue: (id) =>
+    requestJson(`/api/issues/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  addIssueComment: (issueId, payload) =>
+    requestJson(`/api/issues/${encodeURIComponent(issueId)}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteIssueComment: (issueId, commentId) =>
+    requestJson(
+      `/api/issues/${encodeURIComponent(issueId)}/comments/${encodeURIComponent(commentId)}`,
+      { method: 'DELETE' }
+    ),
 };

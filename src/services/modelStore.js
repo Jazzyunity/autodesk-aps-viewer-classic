@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { config } from '../config.js';
+import { initIssueTables } from './issueStore.js';
 
 let db = null;
 
@@ -53,6 +54,10 @@ function getDb() {
   return db;
 }
 
+export function getDatabase() {
+  return getDb();
+}
+
 function ensureColumn(database, tableName, columnName, columnDef) {
   const columns = database.prepare(`PRAGMA table_info(${tableName})`).all();
   const exists = columns.some((col) => col.name === columnName);
@@ -81,6 +86,7 @@ export function initModelStore(customPath = config.dbPath) {
   }
 
   db = new DatabaseSync(target);
+  db.exec('PRAGMA foreign_keys = ON;');
   if (target !== ':memory:') {
     db.exec('PRAGMA journal_mode = WAL;');
   }
@@ -111,6 +117,8 @@ export function initModelStore(customPath = config.dbPath) {
   ensureColumn(db, 'models', 'quality', "TEXT NOT NULL DEFAULT 'none'");
   ensureColumn(db, 'models', 'preview_status', "TEXT NOT NULL DEFAULT 'n/a'");
   ensureColumn(db, 'models', 'optimized_status', "TEXT NOT NULL DEFAULT 'n/a'");
+
+  initIssueTables(db);
 
   return db;
 }

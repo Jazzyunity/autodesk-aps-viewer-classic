@@ -18,9 +18,10 @@ description: >-
 - `services/apsHubs.js`: `getHubs`, `getProjects`, `getTopFolders`, `getFolderContents`, `getItemVersions`.
 - `services/googleDrive.js`: Native `fetch` OAuth2 (`https://www.googleapis.com/auth/drive` scope) + Drive v3 (`supportsAllDrives=true`), `ensureGoogleAuth`, `listRootContainers`, `listDriveChildren` (with `parentId`), `downloadDriveFileStream`, `uploadXlsxAsGoogleSheet` (`multipart/related` conversion to `application/vnd.google-apps.spreadsheet` with root fallback).
 - `services/xlsxBuilder.js`: Zero-dependency multi-sheet `.xlsx` OOXML ZIP builder (`node:zlib` `crc32` + `deflateRawSync`) via `buildXlsxBuffer` & `sanitizeSheetName`.
-- `services/modelStore.js`: Built-in `node:sqlite` (`DatabaseSync`, WAL mode) for `models` table (`urn`, `object_key`, `file_hash`, `status`, `quality` ['none'|'preview'|'optimized'], `preview_status`, `optimized_status`, `oss_expires_at`).
+- `services/modelStore.js`: Built-in `node:sqlite` (`DatabaseSync`, WAL mode, `PRAGMA foreign_keys = ON`) for `models` table (`urn`, `object_key`, `file_hash`, `status`, `quality` ['none'|'preview'|'optimized'], `preview_status`, `optimized_status`, `oss_expires_at`) and shared `getDatabase()`.
+- `services/issueStore.js`: Local SQLite `issues` (`open` | `progress` | `close`, keyed by `(model_urn, db_id)` with 3D world position & camera state) and `issue_comments` (`ON DELETE CASCADE` multi-comment threads).
 - `services/shareService.js`: `jose` HS256 JWT + `crypto.scryptSync` salted password verification.
-- `routes/`: `auth.js` (`/api/auth`), `google.js` (`/api/google`, incl. `POST /export-worksheet`), `models.js` (`/api/models`, incl. `POST /export-xlsx`), `hubs.js` (`/api/hubs`), `share.js` (`/api/share`).
+- `routes/`: `auth.js` (`/api/auth`), `google.js` (`/api/google`, incl. `POST /export-worksheet`), `models.js` (`/api/models`, incl. `POST /export-xlsx`), `hubs.js` (`/api/hubs`), `issues.js` (`/api/issues`), `share.js` (`/api/share`).
 
 ## Verified `@aps_sdk/*` Signatures (v1.x ESM)
 - Always construct with options object: `new AuthenticationClient({ sdkManager })`, `new OssClient({ sdkManager })`, `new ModelDerivativeClient({ sdkManager })`, `new DataManagementClient({ sdkManager })`.

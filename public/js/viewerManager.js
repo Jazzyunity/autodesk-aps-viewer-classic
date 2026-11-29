@@ -14,6 +14,7 @@ export const BUILTIN_EXTENSIONS = [
 
 export const CUSTOM_EXTENSIONS = [
   { id: 'Classic.SummaryChart', label: 'Analytics Chart', category: 'Custom', defaultOn: true },
+  { id: 'Classic.Issues', label: '3D Part Issues (SQLite)', category: 'Custom', defaultOn: true },
   { id: 'Classic.ExportData', label: 'Export Properties (CSV/JSON)', category: 'Custom', defaultOn: true },
   { id: 'Classic.RevitWorksheet', label: 'Revit Worksheet -> Google Drive', category: 'Custom', defaultOn: false },
   { id: 'Classic.Screenshot', label: 'Screenshot & PDF', category: 'Custom', defaultOn: true },
@@ -172,16 +173,19 @@ export class ViewerManager {
       theme: this.theme,
     });
 
+    const modelMeta = { urn, name, source, format: targetFormat, driveParentId, driveFileId };
+    this.viewers[slot] = viewer;
+    this.models[slot] = modelMeta;
+    viewer._classicModelMeta = modelMeta;
+
     const startResult = viewer.start();
     if (startResult > 0) {
+      this.viewers[slot] = null;
+      this.models[slot] = null;
       throw new Error(`Failed to initialize WebGL context (code ${startResult}).`);
     }
 
     viewer.setTheme(this.theme);
-    this.viewers[slot] = viewer;
-    const modelMeta = { urn, name, source, format: targetFormat, driveParentId, driveFileId };
-    this.models[slot] = modelMeta;
-    viewer._classicModelMeta = modelMeta;
 
     // Attach ResizeObserver for responsive pane resizing
     const ro = new ResizeObserver(() => {

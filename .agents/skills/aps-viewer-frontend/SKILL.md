@@ -14,7 +14,8 @@ description: >-
 - `public/js/app.js`: Workspace controller (3 sidebar tabs: `explorer` [Cloud Tree: Google Drive / Autodesk Docs], `oss`, `urn`; Split View + Camera Sync; Drawers & Modals).
 - `public/js/api.js`: Fetch wrapper, `computeFileHash`, `uploadModelDirect` (25 MB S3 chunks, 3 workers, retries, **never send `Authorization` header on S3 `PUT`**).
 - `public/js/notifications.js`: `notify.{info,success,warning,error,progress,action}` + `#globalProgress` hairline bar.
-- `public/js/viewerManager.js`: Supports dynamic runtime switch between `'svf'` (`AutodeskProduction` / `derivativeV2`) and `'svf2'` (`AutodeskProduction2` / `streamingV2`), camera preservation (`getCameraState` / `restoreState`), 2 slots, `ResizeObserver`, conditional `AEC.LevelsExtension` & `AEC.Minimap3DExtension`, and auto-loads `Classic.RevitWorksheet` on `.rvt` models (with `driveParentId`/`driveFileId` attached to `viewer._classicModelMeta`).
+- `public/js/viewerManager.js`: Supports dynamic runtime switch between `'svf'` (`AutodeskProduction` / `derivativeV2`) and `'svf2'` (`AutodeskProduction2` / `streamingV2`), camera preservation (`getCameraState` / `restoreState`), 2 slots, `ResizeObserver`, conditional `AEC.LevelsExtension` & `AEC.Minimap3DExtension`, and auto-loads `Classic.RevitWorksheet` on `.rvt` models (`viewer._classicModelMeta` set before `viewer.start()`).
+- `public/js/extensions/IssuesExtension.js`: `Classic.Issues` DockingPanel + 3D projected pin overlay per `dbId` allowing multiple SQLite-persisted issues per part (`open` / `progress` / `close`), part focusing/isolation, and multi-comment threads.
 - `public/js/extensions/RevitWorksheetExtension.js`: Extracts Revit element parameters grouped by Category into multi-tab worksheets and attaches directly as Google Sheets in Drive (`.xlsx` download fallback).
 - `public/js/googleTree.js` & `public/js/hubsTree.js`: Lazy-loaded Tailwind cloud tree explorers.
 

@@ -8,6 +8,7 @@ import { config, getConfigStatus } from './config.js';
 import authRouter from './routes/auth.js';
 import googleRouter from './routes/google.js';
 import hubsRouter from './routes/hubs.js';
+import issuesRouter from './routes/issues.js';
 import modelsRouter from './routes/models.js';
 import shareRouter from './routes/share.js';
 import { initModelStore } from './services/modelStore.js';
@@ -118,6 +119,7 @@ export function createApp({ dbPath } = {}) {
   app.use('/api/google', googleRouter);
   app.use('/api/models', modelsRouter);
   app.use('/api/hubs', hubsRouter);
+  app.use('/api/issues', issuesRouter);
   app.use('/api/share', shareRouter);
 
   // API 404 fallback

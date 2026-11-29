@@ -25,6 +25,16 @@ import {
   verifyShareToken,
 } from '../src/services/shareService.js';
 import { buildXlsxBuffer, sanitizeSheetName } from '../src/services/xlsxBuilder.js';
+import {
+  addIssueComment,
+  createIssue,
+  deleteIssue,
+  deleteIssueComment,
+  getIssueById,
+  listCommentsByIssue,
+  listIssuesByModel,
+  updateIssue,
+} from '../src/services/issueStore.js';
 
 function startTestServer() {
   const app = createApp({ dbPath: ':memory:' });
@@ -419,6 +429,94 @@ test('HTTP endpoints serve pages, local DB models, hash deduplication cache, and
     const unlocked = await goodUnlock.json();
     assert.equal(unlocked.urn, urn);
     assert.equal(unlocked.name, 'House.rvt');
+
+    // HTTP /api/issues CRUD + multi-issues per part + multi-comments + status transitions
+    const issueA = await fetch(`${baseUrl}/api/issues`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        urn: `urn:${urn}`,
+        dbId: 404,
+        partName: 'Basic Wall [404]',
+        title: 'Thermal bridge check',
+        description: 'Inspect insulation continuity',
+        status: 'open',
+        position: { x: 1.5, y: 2.5, z: 3.5 },
+      }),
+    });
+    assert.equal(issueA.status, 201);
+    const createdIssueA = await issueA.json();
+    assert.equal(createdIssueA.urn, urn);
+    assert.equal(createdIssueA.dbId, 404);
+    assert.equal(createdIssueA.status, 'open');
+
+    const issueB = await fetch(`${baseUrl}/api/issues`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        urn,
+        dbId: 404,
+        partName: 'Basic Wall [404]',
+        title: 'Surface finish snag',
+        status: 'progress',
+      }),
+    });
+    assert.equal(issueB.status, 201);
+
+    const listPartRes = await fetch(`${baseUrl}/api/issues?urn=${encodeURIComponent(urn)}&dbId=404`);
+    assert.equal(listPartRes.status, 200);
+    const listPart = await listPartRes.json();
+    assert.equal(listPart.issues.length, 2);
+    assert.deepEqual(listPart.counts, { all: 2, open: 1, progress: 1, close: 0 });
+
+    const invalidPatch = await fetch(`${baseUrl}/api/issues/${createdIssueA.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'invalid_state' }),
+    });
+    assert.equal(invalidPatch.status, 400);
+
+    const closePatch = await fetch(`${baseUrl}/api/issues/${createdIssueA.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'close' }),
+    });
+    assert.equal(closePatch.status, 200);
+    assert.equal((await closePatch.json()).status, 'close');
+
+    const c1 = await fetch(`${baseUrl}/api/issues/${createdIssueA.id}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ author: 'Alice', body: 'Verified on site.' }),
+    });
+    assert.equal(c1.status, 201);
+    const c1Json = await c1.json();
+
+    const c2 = await fetch(`${baseUrl}/api/issues/${createdIssueA.id}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ author: 'Bob', body: 'Ready to close.' }),
+    });
+    assert.equal(c2.status, 201);
+
+    const detailRes = await fetch(`${baseUrl}/api/issues/${createdIssueA.id}`);
+    assert.equal(detailRes.status, 200);
+    const detail = await detailRes.json();
+    assert.equal(detail.comments.length, 2);
+
+    const delCommentRes = await fetch(
+      `${baseUrl}/api/issues/${createdIssueA.id}/comments/${c1Json.id}`,
+      { method: 'DELETE' }
+    );
+    assert.equal(delCommentRes.status, 200);
+
+    const delIssueRes = await fetch(`${baseUrl}/api/issues/${createdIssueA.id}`, {
+      method: 'DELETE',
+    });
+    assert.equal(delIssueRes.status, 200);
+
+    const missingRes = await fetch(`${baseUrl}/api/issues/${createdIssueA.id}`);
+    assert.equal(missingRes.status, 404);
   } finally {
     closeModelStore();
     await new Promise((resolve) => server.close(resolve));
@@ -442,4 +540,69 @@ test('buildXlsxBuffer and sanitizeSheetName produce valid multi-sheet OOXML zip 
   assert.ok(zipBuf.includes(Buffer.from('xl/workbook.xml')));
   assert.ok(zipBuf.includes(Buffer.from('xl/worksheets/sheet1.xml')));
   assert.ok(zipBuf.includes(Buffer.from('xl/worksheets/sheet2.xml')));
+});
+
+test('issueStore persists multiple issues per 3D part, multiple comments, statuses, and cascades deletes', () => {
+  initModelStore(':memory:');
+  try {
+    const modelUrn = 'urn:dXJuOmFkc2sub2JqZWN0czpvcy5vYmplY3Q6dGVzdC9pc3N1ZXMucnZ0';
+
+    // Two distinct issues attached to the exact same part (dbId: 120)
+    const first = createIssue({
+      urn: modelUrn,
+      dbId: 120,
+      partName: 'Duct Segment [120]',
+      title: 'Clash with beam',
+      description: 'Lowers clearance by 50mm',
+      status: 'open',
+      position: { x: 10, y: 20, z: 3 },
+      cameraState: { eye: [1, 2, 3] },
+    });
+    const second = createIssue({
+      urn: modelUrn,
+      dbId: 120,
+      partName: 'Duct Segment [120]',
+      title: 'Missing insulation tag',
+      status: 'progress',
+    });
+
+    assert.equal(first.dbId, 120);
+    assert.equal(second.dbId, 120);
+
+    assert.throws(
+      () =>
+        createIssue({
+          urn: modelUrn,
+          dbId: 120,
+          title: 'Invalid status test',
+          status: 'archived',
+        }),
+      /Invalid issue status/
+    );
+
+    const updated = updateIssue(first.id, { status: 'progress' });
+    assert.equal(updated.status, 'progress');
+    const closed = updateIssue(first.id, { status: 'close' });
+    assert.equal(closed.status, 'close');
+
+    addIssueComment(first.id, { author: 'Max', body: 'First comment' });
+    addIssueComment(first.id, { author: 'Lea', body: 'Second comment' });
+
+    const fetched = getIssueById(first.id);
+    assert.equal(fetched.comments.length, 2);
+    assert.equal(fetched.commentCount, 2);
+    assert.equal(fetched.comments[0].body, 'First comment');
+    assert.equal(fetched.comments[1].body, 'Second comment');
+
+    const partList = listIssuesByModel(modelUrn, { dbId: 120 });
+    assert.equal(partList.issues.length, 2);
+    assert.deepEqual(partList.counts, { all: 2, open: 0, progress: 1, close: 1 });
+
+    assert.equal(deleteIssue(first.id), true);
+    assert.equal(getIssueById(first.id), null);
+    assert.equal(listCommentsByIssue(first.id).length, 0);
+    assert.equal(deleteIssueComment(second.id, 99999), false);
+  } finally {
+    closeModelStore();
+  }
 });
