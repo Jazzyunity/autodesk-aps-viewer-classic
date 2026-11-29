@@ -1,5 +1,6 @@
 import { DrawToolExtension } from './DrawToolExtension.js';
 import { ExportDataExtension } from './ExportDataExtension.js';
+import { RevitWorksheetExtension } from './RevitWorksheetExtension.js';
 import { ScreenshotExtension } from './ScreenshotExtension.js';
 import { SummaryChartExtension } from './SummaryChartExtension.js';
 import { TransformExtension } from './TransformExtension.js';
@@ -11,6 +12,7 @@ export function registerCustomExtensions() {
   const entries = [
     ['Classic.SummaryChart', SummaryChartExtension],
     ['Classic.ExportData', ExportDataExtension],
+    ['Classic.RevitWorksheet', RevitWorksheetExtension],
     ['Classic.Screenshot', ScreenshotExtension],
     ['Classic.Transform', TransformExtension],
     ['Classic.DrawTool', DrawToolExtension],

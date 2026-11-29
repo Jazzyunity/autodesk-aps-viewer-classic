@@ -24,6 +24,7 @@ import {
   updateModelStatus,
   upsertModel,
 } from '../services/modelStore.js';
+import { buildXlsxBuffer } from '../services/xlsxBuilder.js';
 
 const router = Router();
 
@@ -298,6 +299,33 @@ router.post('/:urn/translate', async (req, res, next) => {
       mode,
       status: 'inprogress',
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/export-xlsx', (req, res, next) => {
+  try {
+    const { filename, modelName, sheets } = req.body || {};
+    if (!Array.isArray(sheets) || sheets.length === 0) {
+      return res.status(400).json({
+        error: 'Non-empty sheets array is required to generate an Excel workbook.',
+        code: 'INVALID_WORKSHEET_PAYLOAD',
+      });
+    }
+
+    const rawBase = String(filename || modelName || 'revit-worksheet')
+      .replace(/\.(rvt|xlsx)$/i, '')
+      .trim();
+    const safeBase = sanitizeFilename(rawBase || 'revit-worksheet');
+    const buffer = buildXlsxBuffer(sheets);
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    res.setHeader('Content-Disposition', `attachment; filename="${safeBase}.xlsx"`);
+    return res.status(200).send(buffer);
   } catch (err) {
     return next(err);
   }

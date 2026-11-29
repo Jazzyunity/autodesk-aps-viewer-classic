@@ -19,8 +19,10 @@ import {
   getSessionGoogleToken,
   listDriveChildren,
   listRootContainers,
+  uploadXlsxAsGoogleSheet,
 } from '../services/googleDrive.js';
 import { findModelByHash, updateModelStatus, upsertModel } from '../services/modelStore.js';
+import { buildXlsxBuffer } from '../services/xlsxBuilder.js';
 
 const router = Router();
 
@@ -208,6 +210,54 @@ router.post('/translate', async (req, res, next) => {
     });
 
     return res.status(201).json({ cached: false, model });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/export-worksheet', async (req, res, next) => {
+  try {
+    const {
+      title,
+      modelName,
+      parentFolderId = '',
+      driveFileId = '',
+      sheets,
+    } = req.body || {};
+
+    if (!Array.isArray(sheets) || sheets.length === 0) {
+      return res.status(400).json({
+        error: 'Non-empty sheets array is required to generate a worksheet.',
+        code: 'INVALID_WORKSHEET_PAYLOAD',
+      });
+    }
+
+    let resolvedParentId = typeof parentFolderId === 'string' ? parentFolderId.trim() : '';
+    if (!resolvedParentId && typeof driveFileId === 'string' && driveFileId.trim()) {
+      try {
+        const meta = await getDriveFileMetadata(req.googleToken.access_token, driveFileId.trim());
+        resolvedParentId = Array.isArray(meta?.parents) && meta.parents[0] ? meta.parents[0] : '';
+      } catch {
+        // Proceed without parent folder attachment if source metadata lookup fails
+      }
+    }
+
+    const baseName = String(title || modelName || 'Revit Worksheet')
+      .replace(/\.rvt$/i, '')
+      .trim();
+    const sheetTitle = title ? baseName : `${baseName || 'Revit Model'} - Worksheet`;
+
+    const xlsxBuffer = buildXlsxBuffer(sheets);
+    const uploaded = await uploadXlsxAsGoogleSheet(req.googleToken.access_token, {
+      name: sheetTitle,
+      xlsxBuffer,
+      parentFolderId: resolvedParentId,
+    });
+
+    return res.status(201).json({
+      ok: true,
+      ...uploaded,
+    });
   } catch (err) {
     return next(err);
   }

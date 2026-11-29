@@ -132,6 +132,27 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  exportRevitWorksheetToDrive: (payload) =>
+    requestJson('/api/google/export-worksheet', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  downloadXlsxWorkbook: async (payload) => {
+    const resp = await fetch('/api/models/export-xlsx', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      const err = new Error(data.error || `Excel export failed (${resp.status})`);
+      err.status = resp.status;
+      throw err;
+    }
+    return resp.blob();
+  },
 
   // OSS Models & Local SQLite Registry
   listModels: () => requestJson('/api/models'),

@@ -24,6 +24,7 @@ import {
   inspectShareToken,
   verifyShareToken,
 } from '../src/services/shareService.js';
+import { buildXlsxBuffer, sanitizeSheetName } from '../src/services/xlsxBuilder.js';
 
 function startTestServer() {
   const app = createApp({ dbPath: ':memory:' });
@@ -342,6 +343,43 @@ test('HTTP endpoints serve pages, local DB models, hash deduplication cache, and
     });
     assert.equal(googleTranslateRes.status, 401);
 
+    const googleWorksheetRes = await fetch(`${baseUrl}/api/google/export-worksheet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Building Worksheet',
+        sheets: [{ name: 'Walls', columns: ['DbId', 'Name'], rows: [[1, 'Basic Wall']] }],
+      }),
+    });
+    assert.equal(googleWorksheetRes.status, 401);
+
+    const badXlsxRes = await fetch(`${baseUrl}/api/models/export-xlsx`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sheets: [] }),
+    });
+    assert.equal(badXlsxRes.status, 400);
+
+    const xlsxRes = await fetch(`${baseUrl}/api/models/export-xlsx`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename: 'House.rvt',
+        sheets: [
+          { name: 'Summary', columns: ['Category', 'Count'], rows: [['Walls', 2]] },
+          { name: 'Walls', columns: ['DbId', 'Name'], rows: [[10, 'Basic Wall [1001]']] },
+        ],
+      }),
+    });
+    assert.equal(xlsxRes.status, 200);
+    assert.equal(
+      xlsxRes.headers.get('content-type'),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    const xlsxBytes = Buffer.from(await xlsxRes.arrayBuffer());
+    assert.equal(xlsxBytes.subarray(0, 2).toString('utf8'), 'PK');
+    assert.ok(xlsxBytes.includes(Buffer.from('xl/worksheets/sheet2.xml')));
+
     // Full HTTP Share Flow
     const urn = urnify('urn:adsk.objects:os.object:test/house.rvt');
     const createRes = await fetch(`${baseUrl}/api/share`, {
@@ -385,4 +423,23 @@ test('HTTP endpoints serve pages, local DB models, hash deduplication cache, and
     closeModelStore();
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('buildXlsxBuffer and sanitizeSheetName produce valid multi-sheet OOXML zip buffers', () => {
+  const used = new Set();
+  assert.equal(sanitizeSheetName('Walls: Exterior / [1]', used), 'Walls_ Exterior _ _1_');
+  assert.equal(sanitizeSheetName('Walls: Exterior / [1]', used), 'Walls_ Exterior _ _1_ (2)');
+  const longName = sanitizeSheetName('Very Long Revit Structural Framing Category Name', used);
+  assert.ok(longName.length <= 31);
+
+  const zipBuf = buildXlsxBuffer([
+    { name: 'Summary', columns: ['Metric', 'Value'], rows: [['Elements', 42]] },
+    { name: 'Walls: Type A', columns: ['DbId', 'Name'], rows: [[12, 'Wall <Exterior> & "Main"']] },
+  ]);
+
+  assert.equal(zipBuf.subarray(0, 2).toString('utf8'), 'PK');
+  assert.ok(zipBuf.includes(Buffer.from('[Content_Types].xml')));
+  assert.ok(zipBuf.includes(Buffer.from('xl/workbook.xml')));
+  assert.ok(zipBuf.includes(Buffer.from('xl/worksheets/sheet1.xml')));
+  assert.ok(zipBuf.includes(Buffer.from('xl/worksheets/sheet2.xml')));
 });

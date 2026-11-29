@@ -510,22 +510,48 @@ class AppController {
       });
 
       const model = res.model;
+      const driveParentId = file.parentId || '';
+      const driveFileId = file.id || '';
       await this.refreshModels();
 
       if (res.cached) {
         if (model.quality === 'optimized' || model.status === 'success') {
           progressToast.succeed(`Loaded "${model.name}" from local SVF2 cache!`);
-          await this.openModel({ urn: model.urn, name: model.name, slot, source: 'public', format: 'svf2' });
+          await this.openModel({
+            urn: model.urn,
+            name: model.name,
+            slot,
+            source: 'public',
+            format: 'svf2',
+            driveParentId,
+            driveFileId,
+          });
         } else if (model.quality === 'preview' || model.status === 'preview') {
           progressToast.succeed(`Fast preview ready for "${model.name}". Optimizing SVF2...`);
-          await this.openModel({ urn: model.urn, name: model.name, slot, source: 'public', format: 'svf' });
-          this.pollTranslation(model.urn, model.name, { autoOpen: false, slot, quiet: true });
+          await this.openModel({
+            urn: model.urn,
+            name: model.name,
+            slot,
+            source: 'public',
+            format: 'svf',
+            driveParentId,
+            driveFileId,
+          });
+          this.pollTranslation(model.urn, model.name, {
+            autoOpen: false,
+            slot,
+            quiet: true,
+            driveParentId,
+            driveFileId,
+          });
         } else {
           progressToast.update(55, `Resuming fast preview translation for ${model.name}...`);
           this.pollTranslation(model.urn, model.name, {
             autoOpen: true,
             slot,
             existingToast: progressToast,
+            driveParentId,
+            driveFileId,
           });
         }
         return;
@@ -536,6 +562,8 @@ class AppController {
         autoOpen: true,
         slot,
         existingToast: progressToast,
+        driveParentId,
+        driveFileId,
       });
     } catch (err) {
       progressToast.fail(err.message);
@@ -739,7 +767,11 @@ class AppController {
     }
   }
 
-  pollTranslation(urn, name, { autoOpen = false, slot = 0, existingToast = null, quiet = false } = {}) {
+  pollTranslation(
+    urn,
+    name,
+    { autoOpen = false, slot = 0, existingToast = null, quiet = false, driveParentId = '', driveFileId = '' } = {}
+  ) {
     if (this.activePolls.has(urn)) return;
 
     let toast = existingToast || (quiet ? null : notify.progress('Fast Preview (SVF)', name, 15));
@@ -774,7 +806,15 @@ class AppController {
               }
             );
           } else if (!previewOpened && autoOpen) {
-            await this.openModel({ urn, name, slot, source: 'public', format: 'svf2' });
+            await this.openModel({
+              urn,
+              name,
+              slot,
+              source: 'public',
+              format: 'svf2',
+              driveParentId,
+              driveFileId,
+            });
           }
           return;
         }
@@ -787,7 +827,15 @@ class AppController {
             toast = null;
           }
           await this.refreshModels();
-          await this.openModel({ urn, name, slot, source: 'public', format: 'svf' });
+          await this.openModel({
+            urn,
+            name,
+            slot,
+            source: 'public',
+            format: 'svf',
+            driveParentId,
+            driveFileId,
+          });
         }
 
         // Keep header badge updated with background SVF2 progress if viewing this model in SVF
@@ -826,17 +874,29 @@ class AppController {
   async upgradeToOptimized(urn, name, slot = 0) {
     this.dom.upgradeQualityBtn?.classList.add('hidden');
     const cameraState = viewerManager.getCameraState(slot);
+    const current = viewerManager.getLoadedModel(slot);
     await this.openModel({
       urn,
       name,
       slot,
-      source: viewerManager.getLoadedModel(slot)?.source || 'public',
+      source: current?.source || 'public',
       format: 'svf2',
       cameraState,
+      driveParentId: current?.driveParentId || '',
+      driveFileId: current?.driveFileId || '',
     });
   }
 
-  async openModel({ urn, name, slot = 0, source = 'public', format = 'svf2', cameraState = null }) {
+  async openModel({
+    urn,
+    name,
+    slot = 0,
+    source = 'public',
+    format = 'svf2',
+    cameraState = null,
+    driveParentId = '',
+    driveFileId = '',
+  }) {
     if (slot === 1) {
       this.setSplitView(true);
     }
@@ -845,7 +905,15 @@ class AppController {
     const label = format === 'svf' ? 'Fast Preview (SVF)' : 'SVF2 Optimized';
     const loadingToast = notify.progress('Loading Viewer', `Streaming ${name} (${label})...`, 40);
     try {
-      await viewerManager.loadModel(slot, { urn, name, source, format, cameraState });
+      await viewerManager.loadModel(slot, {
+        urn,
+        name,
+        source,
+        format,
+        cameraState,
+        driveParentId,
+        driveFileId,
+      });
       loadingToast.succeed(`${name} (${label}) loaded`);
       this.syncExtensionsChecks();
     } catch (err) {

@@ -15,6 +15,7 @@ export const BUILTIN_EXTENSIONS = [
 export const CUSTOM_EXTENSIONS = [
   { id: 'Classic.SummaryChart', label: 'Analytics Chart', category: 'Custom', defaultOn: true },
   { id: 'Classic.ExportData', label: 'Export Properties (CSV/JSON)', category: 'Custom', defaultOn: true },
+  { id: 'Classic.RevitWorksheet', label: 'Revit Worksheet -> Google Drive', category: 'Custom', defaultOn: false },
   { id: 'Classic.Screenshot', label: 'Screenshot & PDF', category: 'Custom', defaultOn: true },
   { id: 'Classic.Transform', label: 'Move Component Gizmo', category: 'Custom', defaultOn: true },
   { id: 'Classic.DrawTool', label: '3D Shape Overlay', category: 'Custom', defaultOn: true },
@@ -137,7 +138,16 @@ export class ViewerManager {
    */
   async loadModel(
     slot,
-    { urn, name = 'Model', source = 'public', minimal = false, format = 'svf2', cameraState = null }
+    {
+      urn,
+      name = 'Model',
+      source = 'public',
+      minimal = false,
+      format = 'svf2',
+      cameraState = null,
+      driveParentId = '',
+      driveFileId = '',
+    }
   ) {
     const container = document.getElementById(`viewer${slot}`);
     if (!container) {
@@ -169,7 +179,9 @@ export class ViewerManager {
 
     viewer.setTheme(this.theme);
     this.viewers[slot] = viewer;
-    this.models[slot] = { urn, name, source, format: targetFormat };
+    const modelMeta = { urn, name, source, format: targetFormat, driveParentId, driveFileId };
+    this.models[slot] = modelMeta;
+    viewer._classicModelMeta = modelMeta;
 
     // Attach ResizeObserver for responsive pane resizing
     const ro = new ResizeObserver(() => {
@@ -209,6 +221,9 @@ export class ViewerManager {
               .catch(() => {});
 
             await viewer.loadDocumentNode(doc, defaultGeometry);
+            if (!minimal && this.viewers[slot] === viewer && /\.rvt$/i.test(name || '')) {
+              await viewer.loadExtension('Classic.RevitWorksheet').catch(() => {});
+            }
             viewer.setTheme(this.theme);
             if (cameraState) {
               try {

@@ -1,15 +1,17 @@
+import crypto from 'node:crypto';
 import { config } from '../config.js';
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const GOOGLE_USERINFO_URL = 'https://www.googleapis.com/oauth2/v2/userinfo';
 const GOOGLE_DRIVE_API = 'https://www.googleapis.com/drive/v3';
+const GOOGLE_DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
 
 const TOKEN_REFRESH_MARGIN_MS = 60_000;
 const pendingRefreshes = new Map();
 
 const GOOGLE_SCOPES = [
-  'https://www.googleapis.com/auth/drive.readonly',
+  'https://www.googleapis.com/auth/drive',
   'https://www.googleapis.com/auth/userinfo.profile',
   'https://www.googleapis.com/auth/userinfo.email',
 ].join(' ');
@@ -237,7 +239,7 @@ export async function listDriveChildren(accessToken, { folderId = 'root', driveI
     pageSize: '200',
     supportsAllDrives: 'true',
     includeItemsFromAllDrives: 'true',
-    fields: 'files(id,name,mimeType,size,md5Checksum,modifiedTime,webViewLink,driveId)',
+    fields: 'files(id,name,mimeType,size,md5Checksum,modifiedTime,webViewLink,driveId,parents)',
     orderBy: 'folder,name',
   });
 
@@ -269,6 +271,7 @@ export async function listDriveChildren(accessToken, { folderId = 'root', driveI
     return {
       id: file.id,
       driveId: file.driveId || driveId || '',
+      parentId: Array.isArray(file.parents) && file.parents[0] ? file.parents[0] : '',
       name: file.name,
       type: isFolder ? 'folder' : 'file',
       mimeType: file.mimeType || '',
@@ -290,12 +293,108 @@ export async function listDriveChildren(accessToken, { folderId = 'root', driveI
 export async function getDriveFileMetadata(accessToken, fileId) {
   const params = new URLSearchParams({
     supportsAllDrives: 'true',
-    fields: 'id,name,mimeType,size,md5Checksum,webViewLink',
+    fields: 'id,name,mimeType,size,md5Checksum,webViewLink,parents',
   });
   return driveJson(
     `${GOOGLE_DRIVE_API}/files/${encodeURIComponent(fileId)}?${params.toString()}`,
     accessToken
   );
+}
+
+function buildDriveMultipartBody(metadata, xlsxBuffer, boundary) {
+  const headerPart = Buffer.from(
+    `--${boundary}\r\n` +
+      'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+      `${JSON.stringify(metadata)}\r\n` +
+      `--${boundary}\r\n` +
+      'Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\r\n\r\n',
+    'utf8'
+  );
+  const closingPart = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
+  return Buffer.concat([headerPart, xlsxBuffer, closingPart]);
+}
+
+async function performSheetMultipartUpload(accessToken, metadata, xlsxBuffer) {
+  const boundary = `aps_sheet_${crypto.randomBytes(12).toString('hex')}`;
+  const body = buildDriveMultipartBody(metadata, xlsxBuffer, boundary);
+  const params = new URLSearchParams({
+    uploadType: 'multipart',
+    supportsAllDrives: 'true',
+    fields: 'id,name,mimeType,webViewLink,parents',
+  });
+
+  const resp = await fetch(`${GOOGLE_DRIVE_UPLOAD_API}?${params.toString()}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': `multipart/related; boundary=${boundary}`,
+      'Content-Length': String(body.length),
+    },
+    body,
+  });
+
+  const payload = await resp.json().catch(() => ({}));
+  return { ok: resp.ok, status: resp.status, payload };
+}
+
+/**
+ * Uploads an `.xlsx` workbook buffer to Google Drive and converts it into a native Google Sheet.
+ * Attaches to `parentFolderId` when provided, with automatic root fallback if the parent folder is read-only.
+ */
+export async function uploadXlsxAsGoogleSheet(
+  accessToken,
+  { name, xlsxBuffer, parentFolderId = '' }
+) {
+  const cleanName = String(name || 'Revit Worksheet').trim() || 'Revit Worksheet';
+  const cleanParent = String(parentFolderId || '').trim();
+  const baseMetadata = {
+    name: cleanName,
+    mimeType: 'application/vnd.google-apps.spreadsheet',
+  };
+
+  let attachedToParent = Boolean(cleanParent);
+  let attempt = await performSheetMultipartUpload(
+    accessToken,
+    cleanParent ? { ...baseMetadata, parents: [cleanParent] } : baseMetadata,
+    xlsxBuffer
+  );
+
+  // If target folder is read-only / inaccessible (e.g. "Shared with me"), fall back to root My Drive
+  if (!attempt.ok && cleanParent && (attempt.status === 403 || attempt.status === 404)) {
+    const errReason = String(attempt.payload?.error?.message || '').toLowerCase();
+    const isScopeError = errReason.includes('insufficient') || errReason.includes('scope');
+    if (!isScopeError) {
+      attachedToParent = false;
+      attempt = await performSheetMultipartUpload(accessToken, baseMetadata, xlsxBuffer);
+    }
+  }
+
+  if (!attempt.ok) {
+    const msg =
+      attempt.payload?.error?.message ||
+      `Google Drive sheet upload failed (${attempt.status})`;
+    const isScopeError =
+      attempt.status === 403 &&
+      (msg.toLowerCase().includes('insufficient') || msg.toLowerCase().includes('scope'));
+    const err = new Error(
+      isScopeError
+        ? 'Google Drive write permission is required. Please reconnect your Google account.'
+        : msg
+    );
+    err.status = attempt.status;
+    err.code = isScopeError ? 'GOOGLE_SCOPE_UPGRADE_REQUIRED' : 'GOOGLE_UPLOAD_FAILED';
+    throw err;
+  }
+
+  const file = attempt.payload;
+  return {
+    id: file.id,
+    name: file.name || cleanName,
+    mimeType: file.mimeType || 'application/vnd.google-apps.spreadsheet',
+    webViewLink: file.webViewLink || `https://docs.google.com/spreadsheets/d/${file.id}/edit`,
+    parents: file.parents || [],
+    attachedToParent,
+  };
 }
 
 /**

@@ -72,7 +72,7 @@ export function createApp({ dbPath } = {}) {
   );
 
   app.use(compression());
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '25mb' }));
 
   app.use(
     cookieSession({

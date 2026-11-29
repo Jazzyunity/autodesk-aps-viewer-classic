@@ -49,7 +49,7 @@ A modern, high-performance **Node.js (ESM)** web application for **Autodesk Plat
   - **Real-time Notification Engine** (`public/js/notifications.js`) with ARIA-accessible toast cards, pause-on-hover, inline progress bars, and a synchronized top hairline progress bar.
 - **Built-in & Custom Viewer Extensions**:
   - Built-in: `DocumentBrowser`, `Section`, `Measure`, `BimWalk`, `VisualClusters`, `MarkupsCore`, `MarkupsGui`, plus conditional `AEC.LevelsExtension` & `AEC.Minimap3DExtension`.
-  - Custom: **Summary Analytics Chart** (Chart.js v4 with isolate/fit-to-view), **Universal CSV/JSON Property Exporter**, **High-DPI Screenshot & PDF/Print Capture** (composites active Markups), **Component Move Gizmo** (with reset), and **3D Shape Overlay Draw Tool**.
+  - Custom: **Summary Analytics Chart** (Chart.js v4 with isolate/fit-to-view), **Revit Worksheet -> Google Drive Sheets** (`Classic.RevitWorksheet`, auto-loaded for `.rvt` files to extract Revit parameters grouped by category into multi-tab native Google Sheets attached in the model's Drive folder or downloadable as `.xlsx`), **Universal CSV/JSON Property Exporter**, **High-DPI Screenshot & PDF/Print Capture** (composites active Markups), **Component Move Gizmo** (with reset), and **3D Shape Overlay Draw Tool**.
 - **Encrypted Expiring Share Links (`/share`)**:
   - Signed HS256 JWT tokens (`jose`) with optional salted `scrypt` password hashing (`crypto.timingSafeEqual`).
 
