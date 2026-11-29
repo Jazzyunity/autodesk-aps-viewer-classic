@@ -302,12 +302,15 @@ test('HTTP endpoints serve pages, local DB models, hash deduplication cache, and
     assert.equal(initCacheBody.cached, true);
     assert.equal(initCacheBody.model.urn, cachedUrn);
 
-    for (const route of ['/', '/standalone', '/share']) {
+    for (const route of ['/', '/share']) {
       const res = await fetch(`${baseUrl}${route}`);
       assert.equal(res.status, 200, `Expected 200 for ${route}`);
       const html = await res.text();
       assert.match(html, /\/css\/app\.css/);
     }
+
+    const removedStandaloneRes = await fetch(`${baseUrl}/standalone`);
+    assert.equal(removedStandaloneRes.status, 404);
 
     const cssRes = await fetch(`${baseUrl}/css/app.css`);
     assert.equal(cssRes.status, 200);

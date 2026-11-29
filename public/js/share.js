@@ -2,7 +2,21 @@ import { api } from './api.js';
 import { notify } from './notifications.js';
 import { viewerManager } from './viewerManager.js';
 
+const THEME_KEY = 'aps_viewer_theme';
+
 document.addEventListener('DOMContentLoaded', async () => {
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  const isDark = savedTheme ? savedTheme === 'dark' : true;
+  document.documentElement.classList.toggle('dark', isDark);
+  viewerManager.setTheme(isDark);
+
+  document.getElementById('shareThemeBtn')?.addEventListener('click', () => {
+    const next = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', next);
+    localStorage.setItem(THEME_KEY, next ? 'dark' : 'light');
+    viewerManager.setTheme(next);
+  });
+
   const token = new URLSearchParams(window.location.search).get('token');
   const gate = document.getElementById('shareGate');
   const gateTitle = document.getElementById('gateTitle');
@@ -14,7 +28,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const shareModelTitle = document.getElementById('shareModelTitle');
   const shareExpiryBadge = document.getElementById('shareExpiryBadge');
 
-  const openUnlockedModel = async ({ urn, name, exp }) => {
+  const openUnlockedModel = async ({ urn, name, exp, format = 'svf2' }) => {
     gate.classList.add('hidden');
     shareHeader.classList.remove('hidden');
     shareModelTitle.textContent = name || 'Shared Model';
@@ -26,7 +40,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     viewerManager.setRuntimeConfig(cfg);
     const toast = notify.progress('Loading Shared Model', `Streaming ${name}...`, 40);
     try {
-      await viewerManager.loadModel(0, { urn, name, source: 'public', minimal: true });
+      await viewerManager.loadModel(0, { urn, name, source: 'public', format, minimal: true });
       toast.succeed(`${name} ready`);
     } catch (err) {
       toast.fail(err.message);

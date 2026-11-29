@@ -151,7 +151,6 @@ class AppController {
       sharePasswordInput: document.getElementById('sharePasswordInput'),
       shareExpirySelect: document.getElementById('shareExpirySelect'),
       createShareBtn: document.getElementById('createShareBtn'),
-      copyStandaloneBtn: document.getElementById('copyStandaloneBtn'),
       shareResultBox: document.getElementById('shareResultBox'),
       shareResultUrl: document.getElementById('shareResultUrl'),
       copyShareResultBtn: document.getElementById('copyShareResultBtn'),
@@ -336,13 +335,6 @@ class AppController {
     this.dom.shareBtn?.addEventListener('click', () => this.openShareModal());
     this.dom.closeShareModal?.addEventListener('click', () => this.dom.shareModal.classList.add('hidden'));
     this.dom.createShareBtn?.addEventListener('click', () => this.handleCreateShareLink());
-    this.dom.copyStandaloneBtn?.addEventListener('click', () => {
-      const model = viewerManager.getLoadedModel(0);
-      if (!model) return;
-      const url = `${window.location.origin}/standalone?urn=${encodeURIComponent(model.urn)}&name=${encodeURIComponent(model.name)}&source=${encodeURIComponent(model.source)}`;
-      navigator.clipboard.writeText(url);
-      notify.success('Standalone Link Copied', 'Anyone with viewer access can open this direct URL.');
-    });
     this.dom.copyShareResultBtn?.addEventListener('click', () => {
       navigator.clipboard.writeText(this.dom.shareResultUrl.value);
       notify.success('Copied', 'Share link copied to clipboard.');
@@ -965,6 +957,7 @@ class AppController {
       const res = await api.createShareLink({
         urn: model.urn,
         name: model.name,
+        format: model.format || 'svf2',
         password: this.dom.sharePasswordInput.value,
         expiresIn: this.dom.shareExpirySelect.value,
       });

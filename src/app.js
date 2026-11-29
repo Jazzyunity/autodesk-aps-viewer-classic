@@ -90,10 +90,7 @@ export function createApp({ dbPath } = {}) {
     res.sendFile(path.join(rootDir, 'node_modules', 'chart.js', 'dist', 'chart.umd.js'));
   });
 
-  // Dedicated viewer pages
-  app.get('/standalone', (_req, res) => {
-    res.sendFile(path.join(publicDir, 'standalone.html'));
-  });
+  // Dedicated shared viewer page
   app.get('/share', (_req, res) => {
     res.sendFile(path.join(publicDir, 'share.html'));
   });

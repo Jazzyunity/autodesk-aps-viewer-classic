@@ -5,8 +5,8 @@ const router = Router();
 
 router.post('/', async (req, res, next) => {
   try {
-    const { urn, name, password, expiresIn } = req.body || {};
-    const token = await createShareToken({ urn, name, password, expiresIn });
+    const { urn, name, password, expiresIn, format } = req.body || {};
+    const token = await createShareToken({ urn, name, password, expiresIn, format });
     const origin = `${req.protocol}://${req.get('host')}`;
     const url = `${origin}/share?token=${encodeURIComponent(token)}`;
     return res.status(201).json({

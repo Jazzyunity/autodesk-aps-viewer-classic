@@ -50,7 +50,7 @@ A modern, high-performance **Node.js (ESM)** web application for **Autodesk Plat
 - **Built-in & Custom Viewer Extensions**:
   - Built-in: `DocumentBrowser`, `Section`, `Measure`, `BimWalk`, `VisualClusters`, `MarkupsCore`, `MarkupsGui`, plus conditional `AEC.LevelsExtension` & `AEC.Minimap3DExtension`.
   - Custom: **Summary Analytics Chart** (Chart.js v4 with isolate/fit-to-view), **Universal CSV/JSON Property Exporter**, **High-DPI Screenshot & PDF/Print Capture** (composites active Markups), **Component Move Gizmo** (with reset), and **3D Shape Overlay Draw Tool**.
-- **Encrypted Expiring Share Links (`/share`) & Standalone Mode (`/standalone`)**:
+- **Encrypted Expiring Share Links (`/share`)**:
   - Signed HS256 JWT tokens (`jose`) with optional salted `scrypt` password hashing (`crypto.timingSafeEqual`).
 
 ---
@@ -174,8 +174,7 @@ Open `http://localhost:8080` in your browser.
 │   └── routes/                # auth, google, models, hubs, share routers
 ├── public/
 │   ├── index.html             # Main workspace UI
-│   ├── standalone.html        # Distraction-free model viewer
-│   ├── share.html             # Password-protected share viewer
+│   ├── share.html             # Token-gated & password-protected share viewer
 │   ├── css/app.css            # Compiled Tailwind CSS v4 bundle
 │   └── js/
 │       ├── app.js             # Workspace controller

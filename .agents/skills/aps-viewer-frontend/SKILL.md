@@ -9,7 +9,7 @@ description: >-
 # APS Viewer Frontend & Tailwind v4 Cheat Sheet
 
 ## Module Map (`public/`)
-- `index.html`, `standalone.html`, `share.html`: Pure Vanilla ES Module pages (no jQuery/Bootstrap/Toastr/jsTree).
+- `index.html`, `share.html`: Pure Vanilla ES Module pages (no jQuery/Bootstrap/Toastr/jsTree).
 - `src/styles/input.css` → `public/css/app.css`: Tailwind CSS v4 (`@source "../../public"`, `@custom-variant dark (&:where(.dark, .dark *))`, `@theme` brand tokens).
 - `public/js/app.js`: Workspace controller (3 sidebar tabs: `explorer` [Cloud Tree: Google Drive / Autodesk Docs], `oss`, `urn`; Split View + Camera Sync; Drawers & Modals).
 - `public/js/api.js`: Fetch wrapper, `computeFileHash`, `uploadModelDirect` (25 MB S3 chunks, 3 workers, retries, **never send `Authorization` header on S3 `PUT`**).

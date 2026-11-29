@@ -33,11 +33,18 @@ function makeError(message, status, code) {
  * @param {{ urn: string, name?: string, password?: string, expiresIn?: string }} params
  * @returns {Promise<string>}
  */
-export async function createShareToken({ urn, name = 'Shared Model', password = '', expiresIn = '3d' }) {
+export async function createShareToken({
+  urn,
+  name = 'Shared Model',
+  password = '',
+  expiresIn = '3d',
+  format = 'svf2',
+}) {
   if (!urn || typeof urn !== 'string' || !urn.trim()) {
     throw makeError('A valid model URN is required to create a share link.', 400, 'INVALID_URN');
   }
   const normalizedExpiry = EXPIRATION_MAP.has(expiresIn) ? expiresIn : '3d';
+  const normalizedFormat = format === 'svf' ? 'svf' : 'svf2';
   const trimmedPassword = typeof password === 'string' ? password.trim() : '';
 
   if (trimmedPassword && trimmedPassword.length < 4) {
@@ -47,6 +54,7 @@ export async function createShareToken({ urn, name = 'Shared Model', password = 
   const payload = {
     urn: urn.trim(),
     name: String(name || 'Shared Model').slice(0, 140),
+    fmt: normalizedFormat,
     pw: trimmedPassword ? hashPassword(trimmedPassword) : null,
   };
 
@@ -73,6 +81,7 @@ export async function inspectShareToken(token) {
       valid: true,
       passwordProtected,
       name: payload.name || 'Shared Model',
+      format: payload.fmt === 'svf' ? 'svf' : 'svf2',
       exp: payload.exp ? payload.exp * 1000 : null,
       urn: passwordProtected ? undefined : payload.urn,
     };
@@ -113,6 +122,7 @@ export async function verifyShareToken(token, password = '') {
   return {
     urn: payload.urn,
     name: payload.name || 'Shared Model',
+    format: payload.fmt === 'svf' ? 'svf' : 'svf2',
     exp: payload.exp ? payload.exp * 1000 : null,
     passwordProtected,
   };

@@ -82,7 +82,7 @@ export class ScreenshotExtension extends window.Autodesk.Viewing.Extension {
         });
         const handled = !window.dispatchEvent(event);
         if (!handled) {
-          // Fallback for standalone/share pages without preview modal
+          // Fallback for shared page without preview modal
           const link = document.createElement('a');
           link.href = dataUrl;
           link.download = `aps-viewer-capture-${Date.now()}.png`;
